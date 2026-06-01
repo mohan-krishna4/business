@@ -1,0 +1,345 @@
+# BusinessGPT — AI Business Consultant Chatbot Website
+
+Build a modern, professional AI-powered Business Consultant Chatbot website that helps entrepreneurs, startups, students, and business owners get structured business guidance through an intelligent AI chatbot.
+
+---
+
+## User Review Required
+
+> [!IMPORTANT]
+> **API Keys Required**: This project needs the following API keys/credentials to function fully:
+> 1. **OpenAI API Key** — For GPT-powered chat responses
+> 2. **Firebase Project** — For authentication (Email/Password + Google OAuth)
+>
+> You'll need to create a Firebase project at [console.firebase.google.com](https://console.firebase.google.com) and enable Email/Password and Google sign-in providers.
+
+> [!WARNING]
+> **Technology Stack Adjustment**: Your prompt specified MongoDB for the database. For this MVP, I'll use **localStorage + Firebase Firestore** instead of a separate MongoDB server, keeping the app self-contained and deployable to Vercel without needing a separate database server. If you specifically need MongoDB, let me know and I'll add a MongoDB Atlas integration.
+
+> [!IMPORTANT]
+> **Tailwind CSS Version**: You specified Tailwind CSS. I'll use **Tailwind CSS v4** (the latest) with the new CSS-first configuration approach. Confirming this is acceptable.
+
+---
+
+## Open Questions
+
+> [!IMPORTANT]
+> 1. **OpenAI Model**: Which GPT model do you prefer? `gpt-4o` (best quality, higher cost) or `gpt-4o-mini` (good quality, lower cost)? I'll default to `gpt-4o-mini` for cost-efficiency.
+> 2. **MongoDB vs Firestore**: Are you okay with Firestore for data storage (chat history, saved roadmaps, reports), or do you specifically require MongoDB Atlas?
+> 3. **Voice Input/Output**: The Web Speech API will be used for voice input. Voice output will use the browser's SpeechSynthesis API. These are browser-native and free. Is this acceptable, or do you want OpenAI's TTS/Whisper APIs (paid)?
+> 4. **PDF Generation**: I'll use `jsPDF` + `html2canvas` for client-side PDF generation. Is this acceptable?
+
+---
+
+## Proposed Changes
+
+The project will be created at `C:\Users\m7781\.gemini\antigravity-ide\scratch\businessgpt\`
+
+### Architecture Overview
+
+```mermaid
+graph TB
+    subgraph Frontend ["Frontend (Next.js 15 + Tailwind v4)"]
+        A[Auth Pages] --> B[Dashboard]
+        B --> C[AI Chat Interface]
+        B --> D[Business Tools]
+        B --> E[Video Resources]
+        D --> D1[Roadmap Generator]
+        D --> D2[SWOT Analysis]
+        D --> D3[Business Plan]
+        D --> D4[Financial Forecasting]
+        D --> D5[Market Research]
+    end
+    
+    subgraph Backend ["API Routes (Next.js Route Handlers)"]
+        F["/api/chat"] --> G["OpenAI GPT (Streaming)"]
+        H["/api/auth"] --> I[Firebase Admin]
+    end
+    
+    subgraph Services ["External Services"]
+        G
+        I
+        J[Firebase Auth]
+        K[Firestore DB]
+    end
+    
+    C --> F
+    A --> J
+    B --> K
+```
+
+---
+
+### Phase 1: Project Scaffolding & Design System
+
+#### [NEW] Project initialization
+- `npx create-next-app@latest ./ --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"`
+- Install dependencies: `framer-motion`, `firebase`, `firebase-admin`, `ai`, `@ai-sdk/openai`, `@ai-sdk/react`, `jspdf`, `html2canvas`, `lucide-react`, `react-hot-toast`, `react-markdown`, `date-fns`
+
+#### [NEW] [globals.css](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/globals.css)
+- Tailwind v4 CSS-first configuration
+- Custom design tokens: color palette (business blue/indigo), typography (Inter + Outfit fonts), spacing, shadows
+- Dark mode support via `prefers-color-scheme` + manual toggle
+- Custom component styles: glassmorphism cards, gradient backgrounds, animations
+- Scrollbar styling, selection colors
+
+#### [NEW] [layout.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/layout.tsx)
+- Root layout with font loading (Inter, Outfit via `next/font/google`)
+- Theme provider wrapper
+- Toast notifications provider
+- Meta tags for SEO
+
+---
+
+### Phase 2: Authentication System
+
+#### [NEW] [lib/firebase-client.ts](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/lib/firebase-client.ts)
+- Firebase client SDK initialization
+- Auth instance export
+- Firestore instance export
+
+#### [NEW] [lib/firebase-admin.ts](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/lib/firebase-admin.ts)
+- Firebase Admin SDK initialization (server-side)
+- Admin auth for session verification
+
+#### [NEW] [context/AuthContext.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/context/AuthContext.tsx)
+- React Context for auth state management
+- `useAuth()` hook exposing: `user`, `loading`, `signIn`, `signUp`, `signInWithGoogle`, `signOut`
+- Session cookie management (httpOnly cookies via API route)
+- Auto-redirect on auth state change
+
+#### [NEW] [app/(auth)/login/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(auth)/login/page.tsx)
+- Professional login UI with glassmorphism card
+- Email/Password form with validation
+- "Remember Me" checkbox
+- "Forgot Password" link (Firebase `sendPasswordResetEmail`)
+- Google Sign-In button with animated icon
+- Sign Up link
+- Framer Motion entrance animations
+- Background gradient with floating shapes
+
+#### [NEW] [app/(auth)/register/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(auth)/register/page.tsx)
+- Registration form: Full Name, Email, Password, Confirm Password, Business Type (dropdown), Country (dropdown), Terms & Conditions checkbox
+- Client-side + server-side validation
+- Password strength indicator
+- Google Sign-Up option
+- Step-by-step registration with progress indicator
+
+#### [NEW] [app/(auth)/forgot-password/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(auth)/forgot-password/page.tsx)
+- Email input for password reset
+- Success/error feedback
+- Back to login link
+
+#### [NEW] [app/api/auth/session/route.ts](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/api/auth/session/route.ts)
+- POST: Create session cookie from Firebase ID token
+- DELETE: Clear session cookie (logout)
+
+---
+
+### Phase 3: Dashboard Layout & Navigation
+
+#### [NEW] [app/(dashboard)/layout.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(dashboard)/layout.tsx)
+- Protected layout (redirects if not authenticated)
+- Sidebar + main content area
+- Top navbar with user avatar, notifications, dark mode toggle
+- Mobile-responsive with collapsible sidebar
+
+#### [NEW] [components/Sidebar.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/components/Sidebar.tsx)
+- Navigation items with icons (Lucide):
+  - Home, AI Chat, Business Roadmaps, Market Research, Business Plans, Financial Planning, Startup Ideas, Video Resources, Settings, Logout
+- Active state indication with gradient highlight
+- Collapsible on mobile (hamburger menu)
+- User profile mini-card at bottom
+- Smooth slide animations
+
+#### [NEW] [app/(dashboard)/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(dashboard)/page.tsx)
+- Welcome message with user's name
+- Dashboard cards grid:
+  - **Quick Stats**: Chat sessions, Saved roadmaps, Reports generated
+  - **Feature Cards**: Startup Ideas, Business Planning, Marketing, Finance, Growth — each with icon, description, and link
+  - **Recent Activity**: Last 5 chat conversations
+  - **Saved Roadmaps**: Quick access to saved roadmaps
+- Framer Motion staggered card animations
+- Gradient card borders with hover effects
+
+#### [NEW] [components/DashboardCard.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/components/DashboardCard.tsx)
+- Reusable card component with icon, title, description, action
+- Glassmorphism styling
+- Hover scale + glow animation
+
+---
+
+### Phase 4: AI Chat Interface (Core Feature)
+
+#### [NEW] [app/api/chat/route.ts](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/api/chat/route.ts)
+- Vercel AI SDK `streamText` with OpenAI
+- System prompt engineering for BusinessGPT persona:
+  - Always ask clarification questions first
+  - Generate structured responses (Summary, Roadmap, Risks, Opportunities, Cost Estimate, Tools, Action Plan)
+  - Recommend relevant YouTube search links
+  - Maintain professional business consultant behavior
+- Message history context management
+- Rate limiting consideration
+
+#### [NEW] [app/(dashboard)/chat/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(dashboard)/chat/page.tsx)
+- Full ChatGPT-style interface using `useChat` hook from `@ai-sdk/react`
+- Message list with user/AI avatars
+- AI typing animation (streaming indicator)
+- Rich markdown rendering for AI responses (tables, lists, headings)
+- Message action buttons: Copy, Download PDF, Save Roadmap
+- Chat input bar at bottom with:
+  - Text input with auto-resize
+  - Voice input button (Web Speech API)
+  - Send button with loading state
+- Chat history sidebar (previous conversations)
+- New chat button
+- Mobile-responsive layout
+
+#### [NEW] [components/ChatMessage.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/components/ChatMessage.tsx)
+- Individual message component
+- User messages: right-aligned, accent color
+- AI messages: left-aligned, with structured formatting
+- Roadmap visualization (phase indicators with checkmarks)
+- Video recommendation cards (thumbnail, title, link)
+- Copy button, PDF export button
+- Framer Motion entrance animation
+
+#### [NEW] [components/ChatInput.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/components/ChatInput.tsx)
+- Auto-resizing textarea
+- Voice input toggle with recording indicator
+- Send button with loading spinner
+- Keyboard shortcut (Enter to send, Shift+Enter for newline)
+
+#### [NEW] [lib/prompts.ts](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/lib/prompts.ts)
+- System prompt for BusinessGPT persona
+- Specialized prompts for each tool (SWOT, Business Plan, etc.)
+- Response format templates
+
+---
+
+### Phase 5: Business Tools
+
+#### [NEW] [app/(dashboard)/roadmaps/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(dashboard)/roadmaps/page.tsx)
+- Business Roadmap Generator page
+- Form: business type, budget, timeline, goals
+- AI-generated roadmap with phase visualization
+- Save/export roadmap functionality
+- Previously saved roadmaps list
+
+#### [NEW] [app/(dashboard)/market-research/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(dashboard)/market-research/page.tsx)
+- Market Research Tool
+- Input: industry, location, target market
+- AI generates: Market Size, Trends, Competitor Insights, Customer Segments
+- Visual charts/graphs representation
+- Export to PDF
+
+#### [NEW] [app/(dashboard)/business-plans/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(dashboard)/business-plans/page.tsx)
+- Business Plan Generator
+- Step-by-step wizard: Executive Summary → Market Analysis → Financial Projection → Revenue Model → Marketing Strategy
+- AI-assisted generation for each section
+- Full plan preview and PDF export
+
+#### [NEW] [app/(dashboard)/financial-planning/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(dashboard)/financial-planning/page.tsx)
+- Financial Forecasting tool
+- Inputs: revenue streams, expenses, growth rate
+- AI generates: Revenue Forecast, Profit Forecast, Expense Forecast, Break-even Analysis
+- Visual charts
+- Export capability
+
+#### [NEW] [app/(dashboard)/startup-ideas/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(dashboard)/startup-ideas/page.tsx)
+- AI-powered startup idea generator
+- Filters: industry, budget range, skills
+- Generated ideas with SWOT mini-analysis
+- Save favorites
+
+#### [NEW] [app/(dashboard)/videos/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(dashboard)/videos/page.tsx)
+- Curated business video resources
+- Categories: Marketing, Finance, Startup, Growth, Branding
+- YouTube search link cards with thumbnails
+- Embedded video player
+
+---
+
+### Phase 6: Premium Features & Utilities
+
+#### [NEW] [components/SwotAnalysis.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/components/SwotAnalysis.tsx)
+- SWOT Analysis visualization component
+- 2×2 grid with color-coded quadrants (Strengths=green, Weaknesses=red, Opportunities=blue, Threats=orange)
+- Animated reveal
+
+#### [NEW] [components/RoadmapVisualizer.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/components/RoadmapVisualizer.tsx)
+- Visual timeline/phases component
+- Step indicators with completion status
+- Phase details expansion
+- Animated progress
+
+#### [NEW] [lib/pdf-generator.ts](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/lib/pdf-generator.ts)
+- PDF generation using jsPDF
+- Templates for: Business Plan, SWOT Analysis, Roadmap, Market Research Report, Financial Forecast
+- Professional formatting with BusinessGPT branding
+
+#### [NEW] [context/ThemeContext.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/context/ThemeContext.tsx)
+- Dark/Light mode toggle
+- Persisted preference in localStorage
+- System preference detection
+
+#### [NEW] [app/(dashboard)/settings/page.tsx](file:///C:/Users/m7781/.gemini/antigravity-ide/scratch/businessgpt/src/app/(dashboard)/settings/page.tsx)
+- User profile settings
+- Theme preference
+- Notification settings
+- Account management
+- Data export
+
+---
+
+### Phase 7: Polish & Optimization
+
+#### [MODIFY] All pages
+- Ensure full mobile responsiveness
+- Add loading skeletons for all async content
+- SEO meta tags on every page
+- Error boundaries
+- Accessibility (ARIA labels, keyboard navigation)
+- Performance optimization (lazy loading, Suspense boundaries)
+
+---
+
+## Verification Plan
+
+### Automated Tests
+```bash
+# Build verification
+npm run build
+
+# Development server test
+npm run dev
+```
+
+### Manual Verification
+1. **Auth Flow**: Register → Login → Google Sign-In → Logout → Forgot Password
+2. **Dashboard**: All cards render, navigation works, responsive on mobile
+3. **Chat**: Send message → AI responds with streaming → Structured response renders correctly
+4. **Tools**: Each tool (Roadmap, SWOT, Business Plan, Financial, Market Research) generates output
+5. **Dark Mode**: Toggle works, all pages render correctly in both themes
+6. **PDF Export**: Download a PDF report from chat
+7. **Mobile**: Test all pages on mobile viewport (375px)
+
+### Browser Testing
+- Chrome (primary)
+- Firefox
+- Safari
+- Mobile Chrome/Safari
+
+---
+
+## Estimated File Count
+~35-40 files total across components, pages, API routes, utilities, and configuration.
+
+## Development Order
+1. **Phase 1** → Project setup, design system *(foundation)*
+2. **Phase 2** → Auth system *(gate before dashboard)*
+3. **Phase 3** → Dashboard layout *(shell for all features)*
+4. **Phase 4** → AI Chat *(core value proposition)*
+5. **Phase 5** → Business tools *(extended features)*
+6. **Phase 6** → Premium features & utilities *(polish)*
+7. **Phase 7** → Final polish & optimization
